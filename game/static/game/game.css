@@ -695,3 +695,4 @@ body.touch #shop-cols { grid-template-columns: repeat(auto-fill, minmax(170px, 1
     text-align: center;
   }
 }
+.onegun-buff-panel{position:fixed;z-index:80;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(680px,calc(100vw - 28px));max-height:85vh;overflow:auto;padding:22px;background:rgba(17,22,29,.97);border:1px solid #f2c744;border-radius:14px;box-shadow:0 20px 90px #000b;color:#eef2f6}.onegun-buff-panel h2{margin:0 0 6px}.onegun-buff-panel p{color:#a9b7c3}.onegun-buff-panel #onegun-buff-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px}.onegun-buff-panel button{display:grid;gap:7px;text-align:left;padding:13px;background:#222d39;color:inherit;border:1px solid #4a5b6b;border-radius:9px;cursor:pointer}.onegun-buff-panel button:hover{border-color:#f2c744}.onegun-buff-panel small{color:#b6c2cd;line-height:1.4}

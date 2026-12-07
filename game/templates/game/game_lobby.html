@@ -1,0 +1,21 @@
+﻿{% load static %}<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Лобби — {{ room.gameName }}</title><link rel="stylesheet" href="{% static 'game/site.css' %}">
+<style>
+body{min-height:100vh;background:radial-gradient(ellipse at 80% 0,#24384a,#10151b 55%);color:#e8ecf0;font-family:system-ui,sans-serif}.wrap{max-width:760px;margin:6vh auto;padding:24px}.panel{padding:clamp(22px,5vw,42px);border:1px solid #344250;border-radius:18px;background:#1a222b;box-shadow:0 24px 70px #0005}.eyebrow{color:#f2c744;font:700 12px monospace;letter-spacing:.16em}.code{margin:18px 0;padding:18px;text-align:center;border:1px dashed #64788a;border-radius:12px;background:#10161c;font:800 clamp(42px,10vw,68px) monospace;letter-spacing:.22em;color:#f2c744}.hint{color:#a9b7c3;line-height:1.6}.row{display:flex;gap:10px;flex-wrap:wrap}.row button,.row a{border:1px solid #526273;border-radius:8px;background:#263544;color:inherit;padding:11px 15px;text-decoration:none;cursor:pointer}.players{display:grid;gap:8px;padding:0;list-style:none}.players li{padding:12px;border:1px solid #35414c;border-radius:9px;background:#202a34}.host{color:#f2c744;font-size:12px}#sync-status{min-height:20px;color:#9aa7b4;font-size:12px}
+</style></head><body><main class="wrap"><section class="panel">
+<p class="eyebrow">ЛОББИ ИГРЫ</p><h1>{{ room.gameName }}</h1>
+<p class="hint">Отправьте этот код друзьям. Пусть они выберут ту же игру на главной странице и введут код, чтобы присоединиться.</p>
+<div class="code" id="room-code">{{ room.code }}</div>
+<div class="row"><button id="copy-code" type="button">Скопировать ссылку и код</button><a href="{% url 'lobby' %}">На главную</a></div>
+<h2>Игроки <span id="player-count">{{ room.players|length }}</span>/12</h2><ul class="players" id="players">{% for player in room.players %}<li>{{ player }}{% if player == room.host %} <span class="host">· создатель</span>{% endif %}</li>{% endfor %}</ul>
+<p id="sync-status" aria-live="polite">Лобби обновляется автоматически.</p>
+<p class="hint">Лобби готово. Игровой раунд для этой игры подключается отдельно.</p>
+</section></main>
+<script>
+const code='{{ room.code|escapejs }}', api="{% url 'game_lobby_api' room.code %}", host='{{ room.host|escapejs }}';
+async function refresh(){try{const r=await fetch(api,{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();document.getElementById('player-count').textContent=data.players.length;const ul=document.getElementById('players');ul.replaceChildren(...data.players.map(name=>{const li=document.createElement('li');li.textContent=name+(name===host?' · создатель':'');return li;}));document.getElementById('sync-status').textContent='Список игроков обновлён.';}catch{document.getElementById('sync-status').textContent='Не удалось обновить лобби.';}}
+setInterval(refresh,3000);document.getElementById('copy-code').addEventListener('click',async()=>{await navigator.clipboard.writeText(location.origin+"\n\u041a\u043e\u0434: "+code);document.getElementById('copy-code').textContent='Ссылка и код скопированы';});
+</script></body></html>

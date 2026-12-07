@@ -5,6 +5,10 @@ from . import views
 urlpatterns = [
     path("", views.lobby, name="lobby"),
     path("create/", views.create, name="create"),
+    path("games/create/", views.create_game_lobby, name="create_game_lobby"),
+    path("games/join/", views.join_game_lobby, name="join_game_lobby"),
+    path("games/<str:code>/", views.game_lobby, name="game_lobby"),
+    path("api/game-lobbies/<str:code>/", views.game_lobby_api, name="game_lobby_api"),
     path("room/<str:code>/", views.room, name="room"),
     path("api/rooms/", views.rooms_api, name="rooms_api"),
     path("inventory/", views.inventory, name="inventory"),

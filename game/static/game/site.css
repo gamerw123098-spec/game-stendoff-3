@@ -379,3 +379,10 @@ body.lobby { font-size: calc(16px * var(--ui-scale, 1)); }
 .mini-game button:hover { border-color:var(--accent); }
 .mini-game output { min-height:22px; color:#d2dce4; font-size:12px; line-height:1.5; }
 @media(max-width:600px) { .games-home { padding:20px 15px; } .game-tile { min-height:0; } }
+.games-home ~ .brand, #tab-play > .enter, #tab-play > .cols, #tab-play > .req { display:none; }
+.selected-game-panel { margin:20px 0; padding:20px; border:1px solid var(--accent); border-radius:12px; background:rgba(18,25,33,.95); }
+.selected-game-panel h2 { margin-top:0; }
+.selected-game-panel form { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; align-items:end; }
+.selected-game-panel .field { margin:0; }
+.game-pick { width:100%; min-height:38px; margin-top:14px; border:1px solid #526273; border-radius:8px; background:#263544; color:var(--text); font-weight:700; cursor:pointer; }
+.game-pick:hover { border-color:var(--accent); }

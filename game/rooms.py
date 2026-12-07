@@ -21,8 +21,9 @@ UNUSED_ROOM_TTL = 300.0
 
 
 class RoomHandle:
-    def __init__(self, room: Room):
+    def __init__(self, room: Room, game_id: str = "shooter"):
         self.room = room
+        self.game_id = game_id
         self.task: asyncio.Task | None = None
         self.empty_since: float | None = None
         self.used = False
@@ -41,14 +42,14 @@ def group_name(code: str) -> str:
     return f"room_{code}"
 
 
-def create_room(mode: str, target: int | None, map_id: str = "depot") -> Room:
+def create_room(mode: str, target: int | None, map_id: str = "depot", game_id: str = "shooter") -> Room:
     cleanup_unused()
     while True:
         code = "".join(random.choices(CODE_ALPHABET, k=4))
         if code not in ROOMS:
             break
     room = Room(code, mode, target, time.monotonic(), map_id, lobby=True)
-    ROOMS[code] = RoomHandle(room)
+    ROOMS[code] = RoomHandle(room, game_id)
     return room
 
 

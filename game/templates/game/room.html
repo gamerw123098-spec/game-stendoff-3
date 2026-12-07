@@ -294,11 +294,16 @@
     </section>
   </div>
 
+  <section id="onegun-buff-panel" class="onegun-buff-panel" hidden role="dialog" aria-live="polite">
+    <h2 id="onegun-buff-title"></h2>
+    <p id="onegun-buff-help"></p>
+    <div id="onegun-buff-options"></div>
+  </section>
   <div id="touch-layout-toolbar" hidden>
     <span>Перетащите кнопки</span>
     <button id="touch-layout-save" class="primary" type="button">Готово</button>
   </div>
   {{ config|json_script:"room-config" }}
-  <script type="module" src="{% static 'game/game.js' %}?v=mapmark1"></script>
+  <script type="module" src="{% static 'game/game.js' %}?v=onegun1"></script>
 </body>
 </html>

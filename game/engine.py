@@ -34,6 +34,20 @@ ROUND_LOSS_MONEY = 1900
 RESPAWN_BONUS = 300
 KILL_MULTIPLIER = 2  # в режимах с возрождением
 OBJECTIVE_MONEY = 300
+BUFF_FLAVORS = ["Неоновый", "Вулканический", "Квантовый", "Ледяной", "Грозовой", "Теневой", "Золотой", "Плазменный", "Космический", "Древний"]
+BUFF_GROUPS = [
+    ("damage", "Урон", 0.02, "%"), ("vitality", "Запас здоровья", 8, " HP"),
+    ("speed", "Скорость", 0.02, "%"), ("reload", "Перезарядка", 0.03, "%"),
+    ("armor", "Защита", 0.03, "%"), ("precision", "Точность", 0.03, "%"),
+    ("regen", "Регенерация", 0.5, " HP/с"), ("leech", "Похищение здоровья", 0.01, "%"),
+    ("critical", "Урон в голову", 0.03, "%"), ("fire_rate", "Скорострельность", 0.02, "%"),
+]
+BUFF_CATALOG = [
+    {"id": f"{kind}_{level}_{flavor}", "kind": kind, "value": level * scale,
+     "name": f"{flavor} {label} {level}{unit}", "description": f"Усиливает параметр «{label.lower()}» на {level * scale:g}{unit}."}
+    for kind, label, scale, unit in BUFF_GROUPS
+    for level in range(1, 11) for flavor in BUFF_FLAVORS
+]
 
 # Режимы. target: (по умолчанию, минимум, максимум).
 MODES = {
@@ -52,6 +66,9 @@ MODES = {
     "gungame": {"name": "Гонка вооружений", "respawn": True, "rounds": False, "ffa": True, "shop": False,
                 "target": None, "money": 0, "time": 480.0,
                 "text": "Каждое убийство даёт новое оружие. Побеждает тот, кто убьёт ножом."},
+    "onegun": {"name": "Один пистолет", "respawn": True, "rounds": False, "ffa": True, "shop": False,
+               "target": (10, 1, 50), "money": 0, "time": 900.0,
+               "text": "У всех одинаковый пистолет. За устранение победитель получает 1 очко; проигравший выбирает один из пяти баффов из 1000."},
 }
 
 CATEGORIES = {
@@ -285,12 +302,31 @@ class Player:
     plants: int = 0
     defuses: int = 0
     damage_from: dict = field(default_factory=dict)  # кто сколько урона нанёс за эту жизнь
+    onegun_points: int = 0
+    buff_offer: list = field(default_factory=list)
+    buff_damage: float = 0.0
+    buff_health: int = 0
+    buff_speed: float = 0.0
+    buff_reload: float = 0.0
+    buff_armor: float = 0.0
+    buff_precision: float = 0.0
+    buff_regen: float = 0.0
+    buff_leech: float = 0.0
+    buff_critical: float = 0.0
+    buff_fire_rate: float = 0.0
+    buff_last_regen: float = 0.0
 
     def reset_stats(self):
         self.kills = self.deaths = 0
         self.shots = self.hits = self.hs_kills = self.damage = 0
         self.assists = self.plants = self.defuses = 0
         self.damage_from = {}
+        self.onegun_points = 0
+        self.buff_offer = []
+        for attr in ("buff_damage", "buff_speed", "buff_reload", "buff_armor", "buff_precision", "buff_regen", "buff_leech", "buff_critical", "buff_fire_rate"):
+            setattr(self, attr, 0.0)
+        self.buff_health = 0
+        self.buff_last_regen = 0.0
 
     def eye(self):
         return (self.x, self.y + eye_height(self.crouch), self.z)
@@ -453,7 +489,7 @@ class Room:
         return {
             "t": "roster",
             "players": [
-                {"id": p.id, "name": p.name, "team": p.team, "k": p.kills, "d": p.deaths,
+                {"id": p.id, "name": p.name, "team": p.team, "k": p.kills, "points": p.onegun_points, "d": p.deaths,
                  "a": p.assists, "bot": p.is_bot, "ready": p.ready, "skins": p.skins}
                 for p in self.players.values()
             ],
@@ -504,7 +540,7 @@ class Room:
             "teams": TEAM_NAMES,
             "sprays": self.sprays,
             "sprayRange": SPRAY_RANGE,
-            "moveSpeed": MOVE_SPEED,
+            "moveSpeed": MOVE_SPEED * (1.0 + player.buff_speed),
             "eye": [EYE_STAND, EYE_CROUCH],
         }
 
@@ -587,6 +623,9 @@ class Room:
             return
         p.primary = None
         p.secondary = "pistol"
+        if self.mode == "onegun":
+            p.weapon = "pistol"
+            p.ammo["pistol"] = WEAPONS["pistol"]["mag"]
 
     def _apply_level(self, p: Player):
         weapon = GUNGAME_LADDER[min(p.level, len(GUNGAME_LADDER) - 1)]
@@ -809,7 +848,8 @@ class Room:
             p.weapon = self._best_weapon(p)
         p.buy_until = now + BUY_TIME if self.cfg["shop"] else 0.0
         p.fresh = True
-        p.hp = 100
+        p.hp = 100 + p.buff_health
+        p.armor = min(2, int(p.buff_armor)) if self.mode == "onegun" else 0
         p.alive = True
         p.crouch = False
         p.life += 1
@@ -845,7 +885,7 @@ class Room:
 
         dt = max(now - p.last_pos_t, TICK)
         horizontal = math.hypot(x - p.x, z - p.z)
-        limit_h = MOVE_SPEED * 1.15 * dt * 1.5 + 0.3
+        limit_h = MOVE_SPEED * (1.0 + p.buff_speed) * 1.15 * dt * 1.5 + 0.3
         limit_v = 12.0 * dt * 1.5 + 0.3
         game_map = self.map
         ok = (
@@ -877,6 +917,8 @@ class Room:
         return self.phase == "warmup" or self.phase == "live"
 
     def switch_weapon(self, p: Player, name, now: float):
+        if self.mode == "onegun" and name != "pistol":
+            return
         if not isinstance(name, str) or name not in self.owned(p) or name == p.weapon or not p.alive:
             return
         p.weapon = name
@@ -887,7 +929,7 @@ class Room:
         w = WEAPONS[p.weapon]
         if not p.alive or not w["mag"] or p.reload_until or p.ammo[p.weapon] >= w["mag"]:
             return
-        p.reload_until = now + w["reload"]
+        p.reload_until = now + w["reload"] * max(0.35, 1.0 - p.buff_reload)
 
     def _rewound(self, rt: float | None, now: float) -> dict:
         """Позиции игроков в момент, который видел стреляющий (компенсация лага)."""
@@ -907,13 +949,14 @@ class Room:
                 self.start_reload(p, now)
                 return False
             p.ammo[p.weapon] -= 1
-        p.next_shot = now + w["interval"]
+        p.next_shot = now + w["interval"] * max(0.4, 1.0 - p.buff_fire_rate)
         p.protected_until = 0.0
         p.fresh = False
         p.shots += 1
 
         spread = (w["scoped"] if scoped else w["spread"]) + p.heat
-        spread *= (0.65 if p.crouch else 1.0) * (1.0 + min(p.speed / MOVE_SPEED, 1.2) * 1.4)
+        spread *= max(0.35, 1.0 - p.buff_precision)
+        spread *= (0.65 if p.crouch else 1.0) * (1.0 + min(p.speed / (MOVE_SPEED * (1.0 + p.buff_speed)), 1.2) * 1.4)
         p.heat = min(p.heat + w["heat"], 0.03)
         o = p.eye()
         past = self._rewound(rt, now)
@@ -936,7 +979,7 @@ class Room:
                         best, victim, is_head = t, other, on_head
             ends.append([round(o[i] + d[i] * best, 3) for i in range(3)])
             if victim is not None:
-                amount = w["dmg"] * (w["head"] if is_head else 1.0) * damage_multiplier(w, best)
+                amount = w["dmg"] * (w["head"] * (1.0 + p.buff_critical) if is_head else 1.0) * (1.0 + p.buff_damage) * damage_multiplier(w, best)
                 entry = damage_to.setdefault(victim.id, [victim, 0.0, False])
                 entry[1] += amount
                 entry[2] = entry[2] or is_head
@@ -959,6 +1002,7 @@ class Room:
 
     def _damage(self, victim: Player, attacker: Player, amount: int, head: bool, now: float,
                 weapon: str | None = None, origin: tuple[float, float] | None = None):
+        amount = int(amount * max(0.35, 1.0 - victim.buff_armor * 0.5))
         if head and victim.armor >= 2:
             amount = int(amount * ARMOR_HEAD)
         elif not head and victim.armor >= 1:
@@ -966,6 +1010,8 @@ class Room:
         dealt = min(amount, victim.hp)
         victim.hp -= dealt
         attacker.damage += dealt
+        if self.mode == "onegun" and attacker.buff_leech:
+            attacker.hp = min(100 + attacker.buff_health, attacker.hp + int(dealt * attacker.buff_leech))
         victim.damage_from[attacker.id] = victim.damage_from.get(attacker.id, 0) + dealt
         self._emit({"t": "hit", "id": victim.id, "by": attacker.id, "dmg": amount, "hs": head,
                     "from": [round(v, 2) for v in (origin or (attacker.x, attacker.z))]})
@@ -985,7 +1031,7 @@ class Room:
         self._earn(attacker, reward * KILL_MULTIPLIER if self.cfg["respawn"] else reward)
         self._emit({"t": "kill", "killer": attacker.id, "victim": victim.id, "w": used, "hs": head})
         if self.phase == "live":
-            self._score_kill(attacker, now)
+            self._score_kill(attacker, victim, now)
         self._emit_roster()
 
     def _kill_player(self, victim: Player, now: float):
@@ -997,7 +1043,7 @@ class Room:
         self._reset_loadout(victim)
         victim.respawn_at = now + RESPAWN_DELAY if self._respawns() else None
 
-    def _score_kill(self, attacker: Player, now: float):
+    def _score_kill(self, attacker: Player, victim: Player, now: float):
         if self.mode == "tdm":
             self.scores[attacker.team] += 1
             if self.scores[attacker.team] >= self.target:
@@ -1005,6 +1051,14 @@ class Room:
         elif self.mode == "ffa":
             self.scores[0] = max(self.scores[0], attacker.kills)
             if attacker.kills >= self.target:
+                self._finish_match(-1, now, attacker)
+        elif self.mode == "onegun":
+            attacker.onegun_points += 1
+            self.scores[0] = max(self.scores[0], attacker.onegun_points)
+            if not victim.is_bot and victim.channel:
+                victim.buff_offer = random.sample(BUFF_CATALOG, 5)
+                self._emit({"t": "buff_offer", "items": [{"id": b["id"], "name": b["name"], "description": b["description"]} for b in victim.buff_offer]}, victim.channel)
+            if attacker.onegun_points >= self.target:
                 self._finish_match(-1, now, attacker)
         elif self.mode == "gungame":
             attacker.level += 1
@@ -1341,6 +1395,23 @@ class Room:
                 self.add_bot(now)
             elif msg.get("op") == "remove":
                 self.remove_bot()
+        elif kind == "buff_pick" and self.mode == "onegun":
+            chosen = next((b for b in p.buff_offer if b["id"] == msg.get("id")), None)
+            if chosen:
+                p.buff_offer = []
+                amount = chosen["value"]
+                attr = {"damage": "buff_damage", "vitality": "buff_health", "speed": "buff_speed",
+                        "reload": "buff_reload", "armor": "buff_armor", "precision": "buff_precision",
+                        "regen": "buff_regen", "leech": "buff_leech", "critical": "buff_critical",
+                        "fire_rate": "buff_fire_rate"}[chosen["kind"]]
+                setattr(p, attr, getattr(p, attr) + amount)
+                if chosen["kind"] == "vitality":
+                    p.hp += int(amount)
+                elif chosen["kind"] == "armor":
+                    p.armor = min(2, int(p.buff_armor))
+                p.buff_last_regen = now
+                self._emit({"t": "buff_applied", "name": chosen["name"],
+                            "moveSpeed": MOVE_SPEED * (1.0 + p.buff_speed)}, p.channel)
         elif kind == "start":
             self.start_match(p, now)
         elif kind == "settings":
@@ -1403,6 +1474,8 @@ class Room:
             score = p.kills * 3 + p.assists + p.plants * 3 + p.defuses * 4
             if self.mode == "gungame":
                 score = p.level * 3 + p.kills
+            elif self.mode == "onegun":
+                score = p.onegun_points
             rows.append({
                 "id": p.id, "name": p.name, "team": p.team, "bot": p.is_bot,
                 "k": p.kills, "d": p.deaths, "a": p.assists,
@@ -1565,11 +1638,16 @@ class Room:
         self._last_tick = now
 
         for p in self.players.values():
+            if self.mode == "onegun" and p.alive and p.buff_regen and now - p.buff_last_regen >= 1.0:
+                elapsed = min(5.0, now - p.buff_last_regen)
+                p.hp = min(100 + p.buff_health, p.hp + int(p.buff_regen * elapsed))
+                p.buff_last_regen = now
             if p.reload_until and now >= p.reload_until:
                 p.ammo[p.weapon] = WEAPONS[p.weapon]["mag"]
                 p.reload_until = 0.0
             p.heat = max(0.0, p.heat - dt * 0.03)
-            if not p.alive and p.respawn_at is not None and now >= p.respawn_at and self._respawns():
+            if (not p.alive and p.respawn_at is not None and now >= p.respawn_at and self._respawns()
+                    and (self.mode != "onegun" or not p.buff_offer)):
                 self._spawn(p, now)
 
         for p in list(self.players.values()):

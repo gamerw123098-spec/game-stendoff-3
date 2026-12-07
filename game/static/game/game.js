@@ -263,6 +263,26 @@ window.addEventListener('resize', () => {
 });
 
 // ---------- Сеть ----------
+function onBuffOffer(items) {
+  const panel = $('onegun-buff-panel');
+  const options = $('onegun-buff-options');
+  $('onegun-buff-title').textContent = '\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0431\u0430\u0444\u0444';
+  $('onegun-buff-help').textContent = '\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u043e\u0434\u043d\u043e \u0438\u0437 \u043f\u044f\u0442\u0438 \u0443\u0441\u0438\u043b\u0435\u043d\u0438\u0439';
+  options.replaceChildren(...items.map((item) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.innerHTML = '<b></b><small></small>';
+    button.querySelector('b').textContent = item.name;
+    button.querySelector('small').textContent = item.description;
+    button.addEventListener('click', () => {
+      send({ t: 'buff_pick', id: item.id });
+      panel.hidden = true;
+    }, { once: true });
+    return button;
+  }));
+  panel.hidden = false;
+}
+
 function send(message) {
   if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify(message));
 }
@@ -307,6 +327,11 @@ function handle(msg) {
     case 'shot': onShot(msg); break;
     case 'hit': onHit(msg); break;
     case 'kill': onKill(msg); break;
+    case 'buff_offer': onBuffOffer(msg.items); break;
+    case 'buff_applied':
+      state.welcome.moveSpeed = msg.moveSpeed;
+      showBanner('\u0411\u0430\u0444\u0444 \u0432\u044b\u0431\u0440\u0430\u043d', msg.name, 3);
+      break;
     case 'phase': onPhase(msg); break;
     case 'settings': onSettings(msg); break;
     case 'results': onResults(msg); break;
@@ -396,8 +421,9 @@ function onWelcome(msg) {
 function applyModeUi() {
   const msg = state.welcome;
   const ffa = msg.flags.ffa;
-  $('team-a-name').textContent = ffa ? 'Вы' : msg.teams[0];
+  $('team-a-name').textContent = msg.mode === 'onegun' ? '\u041e\u0447\u043a\u0438' : (ffa ? '\u0412\u044b' : msg.teams[0]);
   $('team-b-name').textContent = ffa ? 'Лидер' : msg.teams[1];
+  $('team-b-name').parentElement.hidden = msg.mode === 'onegun';
   $('board-a').textContent = ffa ? 'Игроки' : msg.teams[0];
   $('board-b').textContent = msg.teams[1];
   document.querySelector('.board-cols').classList.toggle('single', ffa);
@@ -1248,6 +1274,7 @@ function renderWaiting() {
   $('guest-summary').textContent = `${w.modeName} · карта «${w.world.name}» · до ${w.target}`;
   $('guest-wait').textContent = host ? `Ждём, когда ${host.name} начнёт игру` : 'Ждём ведущего';
   if (document.activeElement !== $('set-mode')) $('set-mode').value = w.mode;
+  $('set-mode').disabled = w.mode === 'onegun';
   if (document.activeElement !== $('set-map')) $('set-map').value = w.world.id;
   const limits = w.modes[w.mode].target;
   $('set-target-field').hidden = !limits;
@@ -1256,9 +1283,11 @@ function renderWaiting() {
     $('set-target-label').textContent = w.flags.rounds ? 'Играем до побед в раундах' : 'Играем до убийств';
   }
   const lonelyTeam = !ffa && w.flags.rounds && groups.some(([, members]) => members.length === 0);
-  $('start-hint').textContent = lonelyTeam
-    ? 'В этом режиме нужны обе команды: позовите друга или добавьте бота'
+  const lonelyOnegun = w.mode === 'onegun' && players.length < 2;
+  $('start-hint').textContent = lonelyTeam || lonelyOnegun
+    ? '\u041f\u043e\u0437\u043e\u0432\u0438\u0442\u0435 \u0438\u0433\u0440\u043e\u043a\u043e\u0432 \u0432 \u043b\u043e\u0431\u0431\u0438'
     : '';
+  $('set-start').disabled = lonelyTeam || lonelyOnegun;
   const readyButton = $('wait-ready');
   if (readyButton) {
     const self = state.roster.get(state.myId);
@@ -2240,7 +2269,7 @@ function renderHud() {
   setText('team-badge', ffaMode ? 'Каждый за себя' : `Вы: ${state.welcome.teams[me.team].toLowerCase()}`);
   $('team-badge').className = ffaMode ? '' : TEAM_CLASS[me.team];
   const ffa = state.welcome.flags.ffa;
-  setText('score-a', ffa ? (state.roster.get(state.myId)?.k ?? 0) : state.scores[0]);
+  setText('score-a', state.welcome.mode === 'onegun' ? (state.roster.get(state.myId)?.points ?? 0) : (ffa ? (state.roster.get(state.myId)?.k ?? 0) : state.scores[0]));
   setText('score-b', ffa ? state.scores[0] : state.scores[1]);
   setText('timer', state.phase === 'warmup' ? '—:—' : formatTime(state.timeLeft));
   $('timer').classList.toggle('bomb-time', state.bomb?.[0] === 2);

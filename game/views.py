@@ -1,7 +1,9 @@
 """Страницы сайта. Представления асинхронные, чтобы работать с комнатами
 в том же потоке событий, что и игровой цикл."""
 import json
+import random
 import socket
+import time
 
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -14,6 +16,39 @@ from . import profiles, rooms
 from .engine import MODES, WEAPON_ORDER, WEAPONS
 from .skins import RARITIES, SKINS
 from .world import MAPS
+
+
+TABLE_GAMES = {
+    "monopoly": "Монополия", "uno": "UNO", "chess": "Шахматы",
+    "checkers": "Шашки", "durak": "Дурак", "password": "Отгадай пароль",
+    "word": "Отгадай слово",
+}
+TABLE_ROOMS = {}
+TABLE_ROOM_TTL = 60 * 60 * 4
+
+
+def _clean_table_rooms():
+    cutoff = time.time() - TABLE_ROOM_TTL
+    for code, room in list(TABLE_ROOMS.items()):
+        if room["created"] < cutoff:
+            TABLE_ROOMS.pop(code, None)
+
+
+def _new_code():
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+    while True:
+        code = "".join(random.choices(alphabet, k=4))
+        if code not in TABLE_ROOMS and rooms.get_handle(code) is None:
+            return code
+
+
+def _safe_nick(value):
+    return " ".join(str(value or "Игрок").split())[:16] or "Игрок"
+
+
+def _table_payload(room):
+    return {"code": room["code"], "game": room["game"], "gameName": TABLE_GAMES[room["game"]],
+            "host": room["host"], "players": list(room["players"]), "created": room["created"]}
 
 
 def _lan_ip() -> str | None:
@@ -67,7 +102,65 @@ async def lobby(request):
             for key, mode in MODES.items()
         ],
         "maps": MAPS.values(),
+        "table_games": [{"id": key, "name": value} for key, value in TABLE_GAMES.items()],
     })
+
+
+@require_POST
+async def create_game_lobby(request):
+    game_id = request.POST.get("game", "")
+    nick = _safe_nick(request.POST.get("nick"))
+    if game_id in ("onegun", "shooter"):
+        mode = "onegun" if game_id == "onegun" else "tdm"
+        room_obj = rooms.create_room(mode, 10 if game_id == "onegun" else 30,
+                                     request.POST.get("map", "depot"), game_id=game_id)
+        return redirect(f"{reverse('room', kwargs={'code': room_obj.code})}?{urlencode({'nick': nick})}")
+    if game_id not in TABLE_GAMES:
+        return redirect(reverse("lobby"))
+    _clean_table_rooms()
+    code = _new_code()
+    TABLE_ROOMS[code] = {"code": code, "game": game_id, "host": nick, "players": [nick], "created": time.time()}
+    return redirect(f"{reverse('game_lobby', kwargs={'code': code})}?{urlencode({'nick': nick})}")
+
+
+@require_POST
+async def join_game_lobby(request):
+    code = request.POST.get("code", "").strip().upper()[:4]
+    game_id = request.POST.get("game", "")
+    nick = _safe_nick(request.POST.get("nick"))
+    handle = rooms.get_handle(code)
+    if handle is not None:
+        if game_id in ("onegun", "shooter") and handle.game_id == game_id:
+            return redirect(f"{reverse('room', kwargs={'code': code})}?{urlencode({'nick': nick})}")
+    _clean_table_rooms()
+    room = TABLE_ROOMS.get(code)
+    if room and room["game"] == game_id:
+        if nick not in room["players"] and len(room["players"]) < 12:
+            room["players"].append(nick)
+        return redirect(f"{reverse('game_lobby', kwargs={'code': code})}?{urlencode({'nick': nick})}")
+    return redirect(f"{reverse('lobby')}?{urlencode({'missing': code, 'nick': nick})}#play")
+
+
+@require_GET
+def game_lobby(request, code):
+    _clean_table_rooms()
+    room = TABLE_ROOMS.get(code.upper())
+    if not room:
+        return redirect(reverse("lobby"))
+    nick = _safe_nick(request.GET.get("nick"))
+    if nick not in room["players"] and len(room["players"]) < 12:
+        room["players"].append(nick)
+    return render(request, "game/game_lobby.html", {"room": _table_payload(room), "nick": nick,
+                 "base_url": _base_url(request)})
+
+
+@require_GET
+def game_lobby_api(request, code):
+    _clean_table_rooms()
+    room = TABLE_ROOMS.get(code.upper())
+    if not room:
+        return JsonResponse({"error": "Лобби не найдено"}, status=404)
+    return JsonResponse(_table_payload(room))
 
 
 @require_POST
@@ -93,6 +186,7 @@ async def room(request, code):
     room_obj = handle.room
     return render(request, "game/room.html", {
         "code": room_obj.code,
+        "game_id": handle.game_id,
         "nick": request.GET.get("nick", "")[:16],
         "mode_name": room_obj.cfg["name"],
         "map_name": room_obj.map.name,
