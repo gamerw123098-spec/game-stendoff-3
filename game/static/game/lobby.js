@@ -172,7 +172,7 @@ refresh();
 setInterval(refresh, 3000);
 
 // ---------- Главное меню: вкладки ----------
-const TABS = ['play', 'cases', 'inventory', 'sprays', 'market', 'profile', 'settings'];
+const TABS = ['play', 'settings', 'profile'];
 let inventoryLoaded = false;
 
 function showTab(name) {

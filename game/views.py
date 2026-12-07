@@ -48,7 +48,28 @@ def _safe_nick(value):
 
 def _table_payload(room):
     return {"code": room["code"], "game": room["game"], "gameName": TABLE_GAMES[room["game"]],
-            "host": room["host"], "players": list(room["players"]), "created": room["created"]}
+            "host": room["host"], "players": list(room["players"]), "settings": room.get("settings", {}),
+            "created": room["created"]}
+
+
+def _game_settings(raw):
+    try:
+        values = json.loads(raw or "{}")
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(values, dict):
+        return {}
+    safe = {}
+    for key, value in list(values.items())[:24]:
+        if not isinstance(key, str) or len(key) > 32:
+            continue
+        if isinstance(value, bool) or value is None:
+            safe[key] = value
+        elif isinstance(value, (int, float)):
+            safe[key] = value
+        elif isinstance(value, str):
+            safe[key] = value[:48]
+    return safe
 
 
 def _lan_ip() -> str | None:
@@ -110,16 +131,29 @@ async def lobby(request):
 async def create_game_lobby(request):
     game_id = request.POST.get("game", "")
     nick = _safe_nick(request.POST.get("nick"))
+    settings = _game_settings(request.POST.get("settings"))
     if game_id in ("onegun", "shooter"):
-        mode = "onegun" if game_id == "onegun" else "tdm"
-        room_obj = rooms.create_room(mode, 10 if game_id == "onegun" else 30,
-                                     request.POST.get("map", "depot"), game_id=game_id)
+        mode = "onegun" if game_id == "onegun" else settings.get("mode", "tdm")
+        if mode not in MODES or (game_id == "onegun" and mode != "onegun"):
+            mode = "onegun" if game_id == "onegun" else "tdm"
+        fallback_target = 10 if game_id == "onegun" else MODES[mode]["target"][0] if MODES[mode]["target"] else None
+        target = settings.get("target", fallback_target)
+        if isinstance(target, bool) or not isinstance(target, int):
+            target = fallback_target
+        bounds = MODES[mode]["target"]
+        if bounds and not bounds[1] <= target <= bounds[2]:
+            target = fallback_target
+        map_id = settings.get("map", request.POST.get("map", "depot"))
+        if map_id not in MAPS:
+            map_id = "depot"
+        room_obj = rooms.create_room(mode, target, map_id, game_id=game_id)
         return redirect(f"{reverse('room', kwargs={'code': room_obj.code})}?{urlencode({'nick': nick})}")
     if game_id not in TABLE_GAMES:
         return redirect(reverse("lobby"))
     _clean_table_rooms()
     code = _new_code()
-    TABLE_ROOMS[code] = {"code": code, "game": game_id, "host": nick, "players": [nick], "created": time.time()}
+    TABLE_ROOMS[code] = {"code": code, "game": game_id, "host": nick, "players": [nick],
+                         "settings": settings, "created": time.time()}
     return redirect(f"{reverse('game_lobby', kwargs={'code': code})}?{urlencode({'nick': nick})}")
 
 

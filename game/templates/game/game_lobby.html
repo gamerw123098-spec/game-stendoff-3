@@ -10,12 +10,17 @@ body{min-height:100vh;background:radial-gradient(ellipse at 80% 0,#24384a,#10151
 <p class="hint">Отправьте этот код друзьям. Пусть они выберут ту же игру на главной странице и введут код, чтобы присоединиться.</p>
 <div class="code" id="room-code">{{ room.code }}</div>
 <div class="row"><button id="copy-code" type="button">Скопировать ссылку и код</button><a href="{% url 'lobby' %}">На главную</a></div>
+<h2>Настройки игры</h2><ul class="players" id="room-settings"></ul>
 <h2>Игроки <span id="player-count">{{ room.players|length }}</span>/12</h2><ul class="players" id="players">{% for player in room.players %}<li>{{ player }}{% if player == room.host %} <span class="host">· создатель</span>{% endif %}</li>{% endfor %}</ul>
 <p id="sync-status" aria-live="polite">Лобби обновляется автоматически.</p>
 <p class="hint">Лобби готово. Игровой раунд для этой игры подключается отдельно.</p>
 </section></main>
+{{ room.settings|json_script:"initial-settings" }}
 <script>
 const code='{{ room.code|escapejs }}', api="{% url 'game_lobby_api' room.code %}", host='{{ room.host|escapejs }}';
-async function refresh(){try{const r=await fetch(api,{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();document.getElementById('player-count').textContent=data.players.length;const ul=document.getElementById('players');ul.replaceChildren(...data.players.map(name=>{const li=document.createElement('li');li.textContent=name+(name===host?' · создатель':'');return li;}));document.getElementById('sync-status').textContent='Список игроков обновлён.';}catch{document.getElementById('sync-status').textContent='Не удалось обновить лобби.';}}
+const settingNames={players:'Игроки',cash:'Стартовый банк',fast:'Быстрая игра',auction:'Аукцион',hand:'Карт на руке',stacking:'Складывать +2 / +4',score:'Очки до победы',map:'Карта',target:'Цель по очкам',buffs:'Баффов на выбор проигравшему',clock:'Контроль времени',increment:'Добавка за ход',variant:'Вариант',rules:'Правила',capture:'Обязательное взятие',attempts:'Попыток',digits:'Цифр в пароле',repeats:'Повтор цифр',length:'Длина слова',mode:'Режим',deck:'Колода'};
+function renderSettings(settings){const ul=document.getElementById('room-settings');const entries=Object.entries(settings||{});ul.replaceChildren(...(entries.length?entries.map(([key,value])=>{const li=document.createElement('li');li.textContent=(settingNames[key]||key)+': '+(typeof value==='boolean'?(value?'Да':'Нет'):String(value));return li;}):[Object.assign(document.createElement('li'),{textContent:'Стандартные настройки'})]));}
+async function refresh(){try{const r=await fetch(api,{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();document.getElementById('player-count').textContent=data.players.length;const ul=document.getElementById('players');ul.replaceChildren(...data.players.map(name=>{const li=document.createElement('li');li.textContent=name+(name===host?' · создатель':'');return li;}));renderSettings(data.settings);document.getElementById('sync-status').textContent='Список игроков обновлён.';}catch{document.getElementById('sync-status').textContent='Не удалось обновить лобби.';}}
+renderSettings(JSON.parse(document.getElementById('initial-settings').textContent));
 setInterval(refresh,3000);document.getElementById('copy-code').addEventListener('click',async()=>{await navigator.clipboard.writeText(location.origin+"\n\u041a\u043e\u0434: "+code);document.getElementById('copy-code').textContent='Ссылка и код скопированы';});
 </script></body></html>

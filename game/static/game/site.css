@@ -369,6 +369,20 @@ body.lobby { font-size: calc(16px * var(--ui-scale, 1)); }
 .game-tile a { color:#84bdff; font-weight:700; font-size:13px; text-decoration:none; }
 .game-tile a:hover { text-decoration:underline; }
 .game-tile > small { margin-top:14px; color:var(--muted); font-size:11px; }
+.game-tile .game-settings-open { margin-top:8px; background:transparent; border:1px solid var(--line); color:var(--text); }
+.game-tile .game-settings-open:hover { border-color:var(--accent); color:var(--accent); }
+.game-settings-dialog { width:min(560px,calc(100vw - 28px)); max-height:85vh; padding:0; color:var(--text); background:#171e26; border:1px solid var(--line); border-radius:16px; box-shadow:0 25px 90px #000a; }
+.game-settings-dialog::backdrop { background:#05080cbb; backdrop-filter:blur(4px); }
+.game-settings-dialog form { padding:24px; }
+.game-settings-dialog h2 { margin:0 0 20px; }
+#game-settings-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; }
+.game-setting-field { display:grid; gap:7px; color:var(--muted); font-size:13px; }
+.game-setting-field select { width:100%; }
+.game-setting-field.is-check { grid-template-columns:1fr auto; align-items:center; }
+.game-setting-field.is-check input { accent-color:var(--accent); width:18px; height:18px; }
+.game-setting-field strong { color:var(--text); }
+.settings-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:24px; }
+.settings-actions button { min-height:40px; padding:0 16px; }
 .game-emoji { font-size:28px; }
 .game-pending { border-style:dashed; }
 .game-tag { padding:6px 9px; border-radius:99px; background:rgba(242,199,68,.12); color:var(--accent); font-size:12px; }
