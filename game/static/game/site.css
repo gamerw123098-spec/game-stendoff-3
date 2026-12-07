@@ -359,3 +359,23 @@ body.lobby { font-size: calc(16px * var(--ui-scale, 1)); }
 .history-row.draw .history-result { color: var(--muted); }
 .badge.ready { border-color: rgba(76,157,255,.5); color: #78b4ff; }
 @media (max-width: 720px) { .profile-stats { display: grid; grid-template-columns: repeat(3,1fr); } .settings-grid { grid-template-columns: 1fr; } }
+.games-home { margin: 0 0 32px; padding: clamp(22px,4vw,42px); border: 1px solid var(--line); border-radius: 18px; background: radial-gradient(ellipse at 92% 0, rgba(76,157,255,.15), transparent 35rem), linear-gradient(145deg,#19232c,#131920); }
+.games-home > h1 { margin: 0 0 8px; font-size: clamp(34px,6vw,54px); }
+.games-home > p:not(.eyebrow) { max-width: 760px; color: var(--muted); line-height: 1.6; }
+.games-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 14px; margin-top: 22px; }
+.game-tile { display:flex; flex-direction:column; align-items:flex-start; min-height:240px; padding:20px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.035); }
+.game-tile h2 { margin:7px 0; font-size:21px; }
+.game-tile p { flex:1; margin:5px 0 14px; color:#c0cbd4; font-size:14px; line-height:1.55; }
+.game-tile a { color:#84bdff; font-weight:700; font-size:13px; text-decoration:none; }
+.game-tile a:hover { text-decoration:underline; }
+.game-tile > small { margin-top:14px; color:var(--muted); font-size:11px; }
+.game-emoji { font-size:28px; }
+.game-pending { border-style:dashed; }
+.game-tag { padding:6px 9px; border-radius:99px; background:rgba(242,199,68,.12); color:var(--accent); font-size:12px; }
+.mini-game { width:100%; display:grid; gap:8px; }
+.mini-game form { display:flex; gap:7px; width:100%; }
+.mini-game input { min-width:0; flex:1; width:100%; padding:9px; border:1px solid var(--line); border-radius:7px; background:#10161c; text-transform:uppercase; }
+.mini-game button { padding:8px 10px; border:1px solid #526273; border-radius:7px; background:#263544; cursor:pointer; }
+.mini-game button:hover { border-color:var(--accent); }
+.mini-game output { min-height:22px; color:#d2dce4; font-size:12px; line-height:1.5; }
+@media(max-width:600px) { .games-home { padding:20px 15px; } .game-tile { min-height:0; } }

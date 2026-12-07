@@ -45,6 +45,21 @@
 
     <!-- ===== Играть ===== -->
     <section class="tab-page" id="tab-play" role="tabpanel">
+      <section class="games-home">
+        <p class="eyebrow">ИГРОВАЯ КОМНАТА · НАСТОЛЬНЫЕ И СЛОВЕСНЫЕ ИГРЫ</p>
+        <h1>Играй вместе</h1>
+        <p>Выбирайте игру, знакомьтесь с правилами и собирайте друзей. Простые игры доступны прямо сейчас; мультиплеерные комнаты будем добавлять поэтапно.</p>
+        <div class="games-grid">
+          <article class="game-tile"><span class="game-emoji">💰</span><h2>Монополия</h2><p>Бросайте кубики, покупайте улицы и собирайте аренду. Побеждает последний игрок, не обанкротившийся.</p><a href="https://www.hasbro.com/common/documents/dad288661c4311ddbd0b0800200c9a66/8A23D51B5056900B10D5D32DB7705A7D.pdf" target="_blank" rel="noopener">Официальные правила ↗</a><small>Настольная игра · скоро онлайн</small></article>
+          <article class="game-tile"><span class="game-emoji">🃏</span><h2>UNO</h2><p>Совмещайте цвет или число верхней карты. Спецкарты меняют ход; не забудьте сказать «УНО», оставив одну карту.</p><a href="https://service.mattel.com/instruction_sheets/UNO%20Basic%20IS.pdf" target="_blank" rel="noopener">Правила Mattel ↗</a><small>Карточная игра · скоро онлайн</small></article>
+          <article class="game-tile game-pending"><span class="game-emoji">🔫</span><h2>Один пистолет</h2><p>Правила и игровой процесс добавим после вашего объяснения.</p><span class="game-tag">Ждёт описание правил</span></article>
+          <article class="game-tile"><span class="game-emoji">♟️</span><h2>Шахматы</h2><p>Два игрока ходят по очереди. Цель — поставить королю соперника мат; доступны рокировка, взятие на проходе и превращение пешки.</p><a href="https://handbook.fide.com/chapter/e012023" target="_blank" rel="noopener">Законы FIDE ↗</a><small>Два игрока · скоро онлайн</small></article>
+          <article class="game-tile"><span class="game-emoji">⚫</span><h2>Шашки</h2><p>Ходите по тёмным клеткам по диагонали, перепрыгивайте через фигуры соперника. Дамка ходит дальше; взятие обязательно в международных шашках.</p><a href="https://www.fmjd.org/docs/Annex_1.pdf" target="_blank" rel="noopener">Правила FMJD ↗</a><small>Международные правила · скоро онлайн</small></article>
+          <article class="game-tile"><span class="game-emoji">🔐</span><h2>Отгадай пароль</h2><p>Угадайте секретный четырёхзначный код без повторяющихся цифр. Подсказка покажет точные совпадения и цифры не на месте.</p><div class="mini-game"><button type="button" data-secret-new>Новая загадка</button><form data-secret-form><input aria-label="Четырёхзначный пароль" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="1234" required><button type="submit">Проверить</button></form><output data-secret-output aria-live="polite">Начните новую загадку.</output></div></article>
+          <article class="game-tile"><span class="game-emoji">🔤</span><h2>Отгадай слово</h2><p>Найдите загаданное слово за шесть попыток. После каждой попытки узнаете, какие буквы стоят на своих местах.</p><div class="mini-game"><button type="button" data-word-new>Новое слово</button><form data-word-form><input aria-label="Слово из пяти букв" maxlength="5" minlength="5" placeholder="СЛОВО" required><button type="submit">Проверить</button></form><output data-word-output aria-live="polite">Начните новую загадку.</output></div></article>
+          <article class="game-tile"><span class="game-emoji">🂡</span><h2>Карты: дурак</h2><p>Подкидной дурак: отбивайтесь картой старше той же масти или козырем. Можно подкидывать карты того же достоинства; кто остался с картами последним — дурак.</p><a href="https://www.drk.gg/rules" target="_blank" rel="noopener">Подробные правила ↗</a><small>Колода 36 карт · скоро онлайн</small></article>
+        </div>
+      </section>
       <header class="brand">
         <span class="eyebrow">СЕТЕВАЯ ИГРА · БРАУЗЕРНЫЙ FPS</span>
         <h1>ПОЛИГОН</h1>
@@ -227,5 +242,6 @@
 
   {{ catalog|json_script:"catalog" }}
   <script type="module" src="{% static 'game/lobby.js' %}?v=nickfix1"></script>
+  <script defer src="{% static 'game/word-games.js' %}"></script>
 </body>
 </html>
